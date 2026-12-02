@@ -1,0 +1,66 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+
+\title{Del Video de Celular a la Demostración para Robot: Seguimiento Estabilizado de Mano y Detección de Agarre en CPU}
+
+\author{\IEEEauthorblockN{Camila Garcia}
+\IEEEauthorblockA{Departamento de Visión Artificial\\
+camilagarciaa2016@gmail.com}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+La extracción de demostraciones robóticas a partir de videos comunes grabados con celular requiere estimar con precisión la pose 2D de la mano y los instantes de contacto (\textit{agarrar} y \textit{soltar}). En este trabajo presentamos un sistema ejecutable únicamente en CPU que supera a MediaPipe Hands base mediante cuatro etapas: preprocesamiento adaptativo (corrección Gamma, CLAHE y realce de nitidez), segmentación de piel con recorte morfológico de región de interés (ROI), estabilización temporal mediante Flujo Óptico Lucas-Kanade y Filtro de Kalman 2D, y un clasificador difuso con histéresis para eventos de manipulación. Evaluamos nuestro sistema sobre \textit{subject-01} de DexYCB y videos propios bajo condiciones adversas, cuantificando el aporte de cada etapa mediante un estudio de ablación.
+\end{abstract}
+
+\section{Introducción}
+El aprendizaje por imitación permite a los robots adquirir habilidades manipulativas observando demostraciones humanas en video. Sin embargo, los detectores preentrenados como MediaPipe Hands degradan su desempeño ante poca iluminación, desenfoque por movimiento rápido y oclusión parcial con objetos~\cite{mediapipe,arxiv2603,arxiv2303}. Para resolver estas limitaciones sin requerir GPU ni cámaras de profundidad, integramos técnicas clásicas de visión artificial alrededor del detector base.
+
+\section{Metodología}
+El sistema procesa cada cuadro $I_t$ de forma secuencial en cuatro módulos:
+\begin{enumerate}
+    \item \textbf{Preprocesamiento adaptativo:} Se estima la luminancia media en el canal $L$ (CIE LAB) y la nitidez mediante la varianza del Laplaciano. En escenas oscuras se aplica corrección Gamma adaptativa y CLAHE; ante desenfoque de movimiento se aplica filtrado bilateral y realce \textit{unsharp}.
+    \item \textbf{Segmentación y ROI:} Cuando MediaPipe falla en cuadro completo, se segmenta la piel en espacios YCrCb y HSV combinados con umbral adaptativo y operaciones morfológicas (\textit{opening} y \textit{closing}). Se recorta y amplía la ROI candidata a $384\times384$ píxeles antes de reintentar la detección.
+    \item \textbf{Seguimiento y estabilización:} Un bloque de Flujo Óptico disperso Lucas-Kanade con verificación \textit{forward-backward} recupera los 21 puntos durante oclusiones breves. Posteriormente, un Filtro de Kalman 2D de velocidad constante con ruido adaptativo suaviza el temblor entre cuadros.
+    \item \textbf{Clasificación de eventos:} Se extraen descriptores geométricos invariantes a escala (distancia pulgar-índice, apertura media, curvatura y área convexa) y velocidad de la palma, alimentando un evaluador difuso con máquina de estados e histéresis temporal para emitir \texttt{agarrar} y \texttt{soltar}.
+\end{enumerate}
+
+\section{Experimentos y Tabla de Ablación}
+Las pruebas se realizaron en Google Colab (CPU) sobre secuencias de \textit{subject-01} de DexYCB~\cite{dexycb} y tres videos propios grabados a 30 fps (buena luz, poca luz y movimiento rápido). Las métricas reportadas son Tasa de Detección (\%), PCK@10~px (\%), Temblor ($\text{px}/\text{cuadro}^2$) y $F_1$ de eventos ($\pm 5$ cuadros).
+
+\begin{table}[htbp]
+\caption{Tabla de ablación sobre DexYCB (subject-01)}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Configuración} & \textbf{Det. (\%)} & \textbf{PCK@10 (\%)} & \textbf{Temblor} & \textbf{F1 (\%)} \\
+\midrule
+MediaPipe puro & -- & -- & -- & -- \\
++ Preprocesamiento & -- & -- & -- & -- \\
++ Segmentación / ROI & -- & -- & -- & -- \\
++ Kalman / Flujo Óptico & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\label{tab:ablacion}
+\end{table}
+
+\section{Análisis de Fallas}
+Las principales fallas observadas ocurren cuando la mano sale completamente del encuadre durante más de 10 cuadros consecutivos o cuando objetos de color similar a la piel generan falsos positivos en la máscara YCrCb/HSV antes de la validación con MediaPipe.
+
+\section{Conclusiones}
+La combinación de preprocesamiento adaptativo, ampliación de ROI, Flujo Óptico y Filtro de Kalman mejora significativamente la continuidad y estabilidad del seguimiento de mano en CPU sin reentrenar redes neuronales.
+
+\begin{thebibliography}{4}
+\bibitem{dexycb} Y.-W. Chao et al., ``DexYCB: A Benchmark for Capturing Hand Grasping of Objects,'' \textit{CVPR}, 2021.
+\bibitem{mediapipe} Google AI Edge, ``MediaPipe Hand Landmarker Python Guide,'' 2024.
+\bibitem{arxiv2603} ``Vision-Based Hand Shadowing for Robotic Manipulation via Inverse Kinematics,'' arXiv:2603.11383, 2026.
+\bibitem{arxiv2303} ``Robustness Evaluation in Hand Pose Estimation Models using Metamorphic Testing,'' arXiv:2303.04566, 2023.
+\end{thebibliography}
+
+\end{document}

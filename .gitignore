@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Entornos virtuales
+venv/
+env/
+.venv/
+ENV/
+
+# Datasets pesados y archivos multimedia
+data/
+*.tar.gz
+*.tar
+*.zip
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.task
+
+# Resultados locales y notebooks checkpoints
+resultados/
+outputs/
+.ipynb_checkpoints/
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Instrucciones locales privadas (no subir a GitHub)
+Instrucciones del Proyecto - Blackboard.md
+Instrucciones para Gemini CLI.md
+Proyecto Final - Visión Artificial.md
+
