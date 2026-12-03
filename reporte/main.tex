@@ -16,23 +16,31 @@ camilagarciaa2016@gmail.com}}
 \maketitle
 
 \begin{abstract}
-La extracción de demostraciones robóticas a partir de videos comunes grabados con celular requiere estimar con precisión la pose 2D de la mano y los instantes de contacto (\textit{agarrar} y \textit{soltar}). En este trabajo presentamos un sistema ejecutable únicamente en CPU que supera a MediaPipe Hands base mediante cuatro etapas: preprocesamiento adaptativo (corrección Gamma, CLAHE y realce de nitidez), segmentación de piel con recorte morfológico de región de interés (ROI), estabilización temporal mediante Flujo Óptico Lucas-Kanade y Filtro de Kalman 2D, y un clasificador difuso con histéresis para eventos de manipulación. Evaluamos nuestro sistema sobre \textit{subject-01} de DexYCB y videos propios bajo condiciones adversas, cuantificando el aporte de cada etapa mediante un estudio de ablación.
+La extracción de demostraciones robóticas a partir de videos comunes grabados con celular requiere estimar con precisión la pose 2D de la mano y los instantes de contacto (\textit{agarrar} y \textit{soltar}). En este trabajo presentamos un sistema ejecutable únicamente en CPU que supera a MediaPipe Hands base mediante cuatro etapas: preprocesamiento adaptativo (corrección Gamma, CLAHE y realce de nitidez), segmentación de piel con recorte morfológico de región de interés (ROI), estabilización temporal mediante Flujo Óptico Lucas-Kanade y Filtro de Kalman 2D, y un clasificador difuso con histéresis para eventos de manipulación. Evaluamos nuestro sistema sobre \textit{subject-01} de DexYCB y videos propios bajo condiciones adversas, logrando un incremento de +20.11 puntos porcentuales en tasa de detección sobre DexYCB (90.54\% vs.\ 70.43\%) y una reducción de temblor de hasta 39.4\% en videos con poca luz.
 \end{abstract}
 
 \section{Introducción}
 El aprendizaje por imitación permite a los robots adquirir habilidades manipulativas observando demostraciones humanas en video. Sin embargo, los detectores preentrenados como MediaPipe Hands degradan su desempeño ante poca iluminación, desenfoque por movimiento rápido y oclusión parcial con objetos~\cite{mediapipe,arxiv2603,arxiv2303}. Para resolver estas limitaciones sin requerir GPU ni cámaras de profundidad, integramos técnicas clásicas de visión artificial alrededor del detector base.
 
 \section{Metodología}
-El sistema procesa cada cuadro $I_t$ de forma secuencial en cuatro módulos:
+La Fig.~\ref{fig:arquitectura} muestra el diagrama de bloques del sistema, el cual procesa cada cuadro $I_t$ en cuatro etapas secuenciales ejecutadas en CPU:
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\columnwidth]{diagrama_bloques.png}
+\caption{Diagrama de bloques del sistema propuesto (preprocesamiento, respaldo ROI, estabilización y detección de eventos).}
+\label{fig:arquitectura}
+\end{figure}
+
 \begin{enumerate}
-    \item \textbf{Preprocesamiento adaptativo:} Se estima la luminancia media en el canal $L$ (CIE LAB) y la nitidez mediante la varianza del Laplaciano. En escenas oscuras se aplica corrección Gamma adaptativa y CLAHE; ante desenfoque de movimiento se aplica filtrado bilateral y realce \textit{unsharp}.
+    \item \textbf{Preprocesamiento adaptativo:} Se estima la luminancia media en el canal $L$ (CIE LAB) y la nitidez mediante la varianza del Laplaciano. En escenas oscuras o de bajo contraste se aplica corrección Gamma adaptativa y CLAHE; ante desenfoque de movimiento se aplica filtrado bilateral y realce \textit{unsharp}.
     \item \textbf{Segmentación y ROI:} Cuando MediaPipe falla en cuadro completo, se segmenta la piel en espacios YCrCb y HSV combinados con umbral adaptativo y operaciones morfológicas (\textit{opening} y \textit{closing}). Se recorta y amplía la ROI candidata a $384\times384$ píxeles antes de reintentar la detección.
-    \item \textbf{Seguimiento y estabilización:} Un bloque de Flujo Óptico disperso Lucas-Kanade con verificación \textit{forward-backward} recupera los 21 puntos durante oclusiones breves. Posteriormente, un Filtro de Kalman 2D de velocidad constante con ruido adaptativo suaviza el temblor entre cuadros.
+    \item \textbf{Seguimiento y estabilización:} Un bloque de Flujo Óptico disperso Lucas-Kanade con verificación \textit{forward-backward} recupera los 21 puntos durante oclusiones breves (hasta 10 cuadros). Posteriormente, un Filtro de Kalman 2D de velocidad constante con ruido adaptativo suaviza el temblor entre cuadros.
     \item \textbf{Clasificación de eventos:} Se extraen descriptores geométricos invariantes a escala (distancia pulgar-índice, apertura media, curvatura y área convexa) y velocidad de la palma, alimentando un evaluador difuso con máquina de estados e histéresis temporal para emitir \texttt{agarrar} y \texttt{soltar}.
 \end{enumerate}
 
 \section{Experimentos y Tabla de Ablación}
-Las pruebas se realizaron en Google Colab (CPU) sobre secuencias de \textit{subject-01} de DexYCB~\cite{dexycb} y tres videos propios grabados a 30 fps (buena luz, poca luz y movimiento rápido). Las métricas reportadas son Tasa de Detección (\%), PCK@10~px (\%), Temblor ($\text{px}/\text{cuadro}^2$) y $F_1$ de eventos ($\pm 5$ cuadros).
+Las pruebas se realizaron en Google Colab (CPU) sobre 10 secuencias de \textit{subject-01} de DexYCB~\cite{dexycb,dexycb_toolkit} y tres videos propios grabados con celular a 30~fps pasando 5 objetos entre cajas (buena luz, poca luz y movimiento rápido). Las métricas reportadas son Tasa de Detección (\%), PCK@10~px (\%), Temblor ($\text{px}/\text{cuadro}^2$) y $F_1$ de eventos ($\pm 5$ cuadros).
 
 \begin{table}[htbp]
 \caption{Tabla de ablación sobre DexYCB (subject-01)}
@@ -65,14 +73,34 @@ Movimiento rápido & 75.19 & \textbf{76.88} & 11.159 & \textbf{7.846} \\
 \label{tab:propios}
 \end{table}
 
+% Descomenta este bloque en Overleaf tras subir grafica_ablacion.png:
+% \begin{figure}[htbp]
+% \centering
+% \includegraphics[width=\columnwidth]{grafica_ablacion.png}
+% \caption{Comparación de métricas por etapa de ablación en DexYCB.}
+% \label{fig:grafica_ablacion}
+% \end{figure}
+
+\subsection{Discusión de Ablación y Qué No Funcionó}
+En la Tabla~\ref{tab:ablacion} se observa que el preprocesamiento adaptativo mejora la detección (+1.11\%) y reduce el temblor ($5.098 \rightarrow 4.747$). Al incorporar la etapa de Segmentación/ROI, la tasa de detección sube de 71.54\% a 76.34\% (y en poca luz de 86.02\% a 89.26\%), pero \textbf{incrementa temporalmente el temblor} ($4.747 \rightarrow 6.037$) debido a los pequeños saltos de coordenadas al alternar entre cuadro completo y recorte ROI ampliado. Asimismo, aplicar CLAHE de forma incondicional sobre escenas ya bien iluminadas degradaba levemente la precisión 2D inicial, por lo que se restringió a cuadros con baja luminancia o bajo contraste. La etapa final de Kalman + Flujo Óptico resuelve el ruido introducido por la ROI, alcanzando 90.54\% de detección y reduciendo el temblor a $4.091\text{ px/cuadro}^2$.
+
 \section{Análisis de Fallas}
-Las principales fallas observadas ocurren cuando la mano sale completamente del encuadre durante más de 10 cuadros consecutivos o cuando objetos de color similar a la piel generan falsos positivos en la máscara YCrCb/HSV antes de la validación con MediaPipe.
+Las principales fallas observadas ocurren cuando: (1) la mano sale completamente del encuadre durante más de 10 cuadros consecutivos, superando la ventana de extrapolación del Flujo Óptico; (2) objetos grandes o de color similar a la piel generan falsos positivos en la máscara YCrCb/HSV antes de la validación con MediaPipe; y (3) en agarres de objetos anchos, la distancia pulgar-índice permanece alta, reduciendo el puntaje difuso de cierre.
+
+% Descomenta este bloque en Overleaf tras subir tus capturas de comparativa_*.mp4:
+% \begin{figure}[htbp]
+% \centering
+% \includegraphics[width=\columnwidth]{falla_comparativa.png}
+% \caption{Ejemplo cualitativo: recuperación de mano en poca luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+% \label{fig:fallas}
+% \end{figure}
 
 \section{Conclusiones}
-La combinación de preprocesamiento adaptativo, ampliación de ROI, Flujo Óptico y Filtro de Kalman mejora significativamente la continuidad y estabilidad del seguimiento de mano en CPU sin reentrenar redes neuronales.
+La combinación de preprocesamiento adaptativo, ampliación de ROI, Flujo Óptico Lucas-Kanade y Filtro de Kalman 2D mejora sustancialmente la continuidad, precisión y estabilidad del seguimiento de mano en CPU sin reentrenar redes neuronales, habilitando la detección automática de eventos \texttt{agarrar} y \texttt{soltar} en videos grabados con celular.
 
-\begin{thebibliography}{4}
+\begin{thebibliography}{5}
 \bibitem{dexycb} Y.-W. Chao et al., ``DexYCB: A Benchmark for Capturing Hand Grasping of Objects,'' \textit{CVPR}, 2021.
+\bibitem{dexycb_toolkit} NVIDIA Research, ``DexYCB Toolkit,'' GitHub, 2021.
 \bibitem{mediapipe} Google AI Edge, ``MediaPipe Hand Landmarker Python Guide,'' 2024.
 \bibitem{arxiv2603} ``Vision-Based Hand Shadowing for Robotic Manipulation via Inverse Kinematics,'' arXiv:2603.11383, 2026.
 \bibitem{arxiv2303} ``Robustness Evaluation in Hand Pose Estimation Models using Metamorphic Testing,'' arXiv:2303.04566, 2023.

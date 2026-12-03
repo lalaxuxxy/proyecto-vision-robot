@@ -1,0 +1,39 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 10
+
+skinparam activity {
+  BackgroundColor #F4F7FB
+  BorderColor #2B5B84
+  FontColor #1A1A1A
+  ArrowColor #2B5B84
+}
+
+start
+:Cuadro de entrada I_t\n(Video o carpeta de imágenes);
+
+:<b>Etapa 1: Preprocesamiento Adaptativo</b>\n• Luminancia L (CIE LAB) y Nitidez (Laplaciano)\n• Gamma adaptativo + CLAHE\n• Filtro bilateral + realce unsharp;
+
+:<b>MediaPipe Hand Landmarker (CPU)</b>\nDetección sobre cuadro completo;
+
+if (¿Mano detectada?) then (No)
+  :<b>Etapa 2: Segmentación y ROI</b>\n• Máscara de piel (YCrCb + HSV + umbral)\n• Limpieza morfológica (Open / Close)\n• Recorte y ampliación ROI (384×384);
+  :<b>MediaPipe sobre ROI</b>\nMapeo de 21 puntos al cuadro original;
+else (Sí)
+endif
+
+:<b>Etapa 3: Seguimiento y Estabilización</b>\n• Si falla detección: Flujo Óptico Lucas-Kanade (FB)\n• Filtro de Kalman 2D adaptativo (anti-temblor);
+
+:<b>Etapa 4: Clasificador de Eventos</b>\n• Descriptores geométricos y cinemáticos\n• Lógica difusa + histéresis temporal;
+
+fork
+  :<b>puntos.csv</b>\n(21 puntos x,y en píxeles);
+fork again
+  :<b>eventos.csv</b>\n(agarrar / soltar);
+end fork
+
+stop
+@enduml
