@@ -50,6 +50,21 @@ MediaPipe puro & 70.43 & 47.27 & 5.098 & 6.67 \\
 \label{tab:ablacion}
 \end{table}
 
+\begin{table}[htbp]
+\caption{Resultados en videos propios (MediaPipe puro vs. Sistema completo)}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Condición} & \textbf{Det. MP (\%)} & \textbf{Det. Sis. (\%)} & \textbf{Temblor MP} & \textbf{Temblor Sis.} \\
+\midrule
+Buena luz & 64.10 & \textbf{76.14} & 8.938 & \textbf{6.812} \\
+Poca luz & 85.82 & \textbf{90.98} & 10.901 & \textbf{6.604} \\
+Movimiento rápido & 75.19 & \textbf{76.88} & 11.159 & \textbf{7.846} \\
+\bottomrule
+\end{tabular}
+\label{tab:propios}
+\end{table}
+
 \section{Análisis de Fallas}
 Las principales fallas observadas ocurren cuando la mano sale completamente del encuadre durante más de 10 cuadros consecutivos o cuando objetos de color similar a la piel generan falsos positivos en la máscara YCrCb/HSV antes de la validación con MediaPipe.
 
