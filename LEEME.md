@@ -56,5 +56,6 @@ python utils/crear_comparativa.py --entrada video.mp4 --mp resultados/mp_puro --
 ```
 ### Presentación
 
+[Presentación canva ](https://canva.link/d0w19joeughaigb 
 https://canva.link/d0w19joeughaigb
 
