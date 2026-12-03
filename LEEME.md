@@ -54,3 +54,7 @@ python evaluar.py --modo video --entrada data/videos_propios/poca_luz.mp4 --gt-e
 # Video comparativo lado a lado
 python utils/crear_comparativa.py --entrada video.mp4 --mp resultados/mp_puro --sys resultados/sistema_completo --salida comparativa.mp4
 ```
+### Presentación
+
+https://canva.link/d0w19joeughaigb
+
