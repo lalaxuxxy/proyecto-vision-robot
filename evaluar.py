@@ -153,7 +153,9 @@ def _cargar_gt_dexycb_secuencia(carpeta_camara: Path) -> tuple[list[np.ndarray |
 
     for f in npz_files:
         data = np.load(f)
-        j2d = data["joint_2d"][0]  # (21, 2)
+        j2d = data["joint_2d"]
+        if j2d.ndim == 3:
+            j2d = j2d[0]
         if np.all(j2d == -1) or np.isnan(j2d).any():
             gt_pts.append(None)
         else:
