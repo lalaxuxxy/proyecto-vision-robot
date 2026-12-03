@@ -65,19 +65,21 @@ def preprocesar_cuadro(
     luminancia, nitidez = estimar_metricas_imagen(frame_bgr)
     salida = frame_bgr
 
-    # Ajuste gamma adaptativo solo cuando la escena es oscura o sobreexpuesta.
+    # Ajuste gamma + CLAHE adaptativo solo cuando la escena es oscura, sobreexpuesta o de bajo contraste.
     if luminancia < 95.0:
         gamma = float(np.clip(1.0 + (95.0 - luminancia) / 70.0, 1.15, 2.2))
         salida = correccion_gamma(salida, gamma)
-        salida = aplicar_clahe(salida, clip_limit=2.8)
+        salida = aplicar_clahe(salida, clip_limit=2.5)
     elif luminancia > 205.0:
         gamma = float(np.clip(1.0 - (luminancia - 205.0) / 140.0, 0.65, 0.9))
         salida = correccion_gamma(salida, gamma)
         salida = aplicar_clahe(salida, clip_limit=1.8)
     else:
-        salida = aplicar_clahe(salida, clip_limit=1.4)
+        contraste = float(np.std(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2LAB)[:, :, 0]))
+        if contraste < 38.0:
+            salida = aplicar_clahe(salida, clip_limit=1.6)
 
-    if nitidez < 110.0:
+    if nitidez < 80.0:
         salida = realzar_nitidez_y_reducir_ruido(salida, nitidez)
 
     return salida

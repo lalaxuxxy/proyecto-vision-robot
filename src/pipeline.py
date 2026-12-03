@@ -35,9 +35,20 @@ def iterar_cuadros(entrada: str | Path) -> Iterator[tuple[int, np.ndarray]]:
         raise FileNotFoundError(f"No existe la entrada: {ruta}")
 
     if ruta.is_dir():
-        imagenes = sorted(
-            p for p in ruta.iterdir() if p.suffix.lower() in EXTENSIONES_IMAGEN
+        color_imgs = sorted(
+            p
+            for p in ruta.iterdir()
+            if p.name.startswith("color_") and p.suffix.lower() in EXTENSIONES_IMAGEN
         )
+        if color_imgs:
+            imagenes = color_imgs
+        else:
+            imagenes = sorted(
+                p
+                for p in ruta.iterdir()
+                if p.suffix.lower() in EXTENSIONES_IMAGEN
+                and "depth" not in p.name.lower()
+            )
         if not imagenes:
             raise ValueError(f"No se encontraron imágenes en {ruta}")
         for idx, img_path in enumerate(imagenes):

@@ -131,16 +131,16 @@ def configuraciones_ablacion() -> dict[str, ConfigPipeline]:
     """Define las configuraciones de la tabla de ablación."""
     return {
         "1_mediapipe_puro": ConfigPipeline(
-            usar_preproc=False, usar_roi=False, usar_kalman_of=False
+            usar_preproc=False, usar_roi=False, usar_kalman_of=False, min_confianza=0.5
         ),
         "2_mas_preprocesamiento": ConfigPipeline(
-            usar_preproc=True, usar_roi=False, usar_kalman_of=False
+            usar_preproc=True, usar_roi=False, usar_kalman_of=False, min_confianza=0.5
         ),
         "3_mas_segmentacion_roi": ConfigPipeline(
-            usar_preproc=True, usar_roi=True, usar_kalman_of=False
+            usar_preproc=True, usar_roi=True, usar_kalman_of=False, min_confianza=0.4
         ),
         "4_sistema_completo": ConfigPipeline(
-            usar_preproc=True, usar_roi=True, usar_kalman_of=True
+            usar_preproc=True, usar_roi=True, usar_kalman_of=True, min_confianza=0.4
         ),
     }
 
