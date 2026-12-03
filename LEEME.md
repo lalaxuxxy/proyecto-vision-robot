@@ -1,6 +1,6 @@
 # Del video de celular a la demostración para robot
 
-**Autora:** Camila Garcia  
+**Autoras:** Camila Garcia  y Elizabeth Plata Baca
 **Curso:** Visión Artificial — Proyecto Final
 
 Sistema en **CPU** que mejora el seguimiento de mano de MediaPipe Hands (detección, precisión 2D y estabilidad temporal) y detecta automáticamente eventos de `agarrar` y `soltar` para demostraciones robóticas.
