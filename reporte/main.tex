@@ -5,12 +5,13 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{hyperref}
+\usepackage{placeins}
 
 \title{Del Video de Celular a la Demostración para Robot: Seguimiento Estabilizado de Mano y Detección de Agarre en CPU}
 
 \author{\IEEEauthorblockN{Camila Garcia}
-\IEEEauthorblockA{Departamento de Visión Artificial\\
-camilagarciaa2016@gmail.com}}
+\IEEEauthorblockN{Elizabeth Plata Baca}
+\IEEEauthorblockA{Departamento de Visión Artificial\\}}
 
 \begin{document}
 \maketitle
@@ -22,29 +23,43 @@ La extracción de demostraciones robóticas a partir de videos comunes grabados 
 \section{Introducción}
 El aprendizaje por imitación permite a los robots adquirir habilidades manipulativas observando demostraciones humanas en video. Sin embargo, los detectores preentrenados como MediaPipe Hands degradan su desempeño ante poca iluminación, desenfoque por movimiento rápido y oclusión parcial con objetos~\cite{mediapipe,arxiv2603,arxiv2303}. Para resolver estas limitaciones sin requerir GPU ni cámaras de profundidad, integramos técnicas clásicas de visión artificial alrededor del detector base.
 
+\section{Estado del Arte}
+La transferencia de habilidades manipulativas desde demostraciones humanas en video hacia sistemas robóticos requiere estimar con precisión la pose de la mano y segmentar los instantes de contacto (\texttt{agarrar} y \texttt{soltar})~\cite{dexycb,arxiv2603}.
+
+Los enfoques modernos se dividen en arquitecturas pesadas de reconstrucción 3D basadas en mallas paramétricas, que dependen de aceleración por GPU, y detectores ligeros como MediaPipe Hands~\cite{mediapipe}, optimizados para ejecutarse en tiempo real sobre CPU. Sin embargo, evaluaciones sistemáticas mediante pruebas metamórficas demuestran que MediaPipe sufre caídas severas ante desenfoque por movimiento y baja iluminación~\cite{arxiv2303}. De igual forma, estudios recientes de teleoperación robótica basada en visión reportan degradaciones críticas de seguimiento cuando objetos cotidianos ocluyen parcialmente la mano~\cite{arxiv2603}.
+
+En el aprendizaje por imitación robótica, métodos recientes requieren teleoperación con hardware costoso o sensores RGB-D, mientras que los enfoques analíticos sobre video emplean suavizado exponencial simple que introduce retardo y no recupera cuadros perdidos~\cite{arxiv2603}. En contraste, la visión artificial clásica permite propagar trayectorias mediante flujo óptico piramidal con verificación \textit{forward-backward}~\cite{kalal2010} y suprimir el temblor mediante filtrado de Kalman~\cite{kalman1960}, logrando estabilidad temporal exclusivamente en CPU.
+
 \section{Metodología}
 La Fig.~\ref{fig:arquitectura} muestra el diagrama de bloques del sistema, el cual procesa cada cuadro $I_t$ en cuatro etapas secuenciales ejecutadas en CPU:
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.82\columnwidth]{diagrama_bloques.png}
+\includegraphics[width=0.82\columnwidth]{diagrama_bloques.png} 
 \caption{Diagrama de bloques del sistema propuesto (preprocesamiento, respaldo ROI, estabilización y detección de eventos).}
 \label{fig:arquitectura}
 \end{figure}
+ 
 
 \begin{enumerate}
     \item \textbf{Preprocesamiento adaptativo:} Se estima la luminancia media en el canal $L$ (CIE LAB) y la nitidez mediante la varianza del Laplaciano. En escenas oscuras o de bajo contraste se aplica corrección Gamma adaptativa y CLAHE; ante desenfoque de movimiento se aplica filtrado bilateral y realce \textit{unsharp}.
+
+\begin{equation}
+\sigma^2_{\nabla^2} = \operatorname{Var}(\nabla^2 G_t).
+\end{equation}
+    
     \item \textbf{Segmentación y ROI:} Cuando MediaPipe falla en cuadro completo, se segmenta la piel en espacios YCrCb y HSV combinados con umbral adaptativo y operaciones morfológicas (\textit{opening} y \textit{closing}). Se recorta y amplía la ROI candidata a $384\times384$ píxeles antes de reintentar la detección.
     \item \textbf{Seguimiento y estabilización:} Un bloque de Flujo Óptico disperso Lucas-Kanade con verificación \textit{forward-backward} recupera los 21 puntos durante oclusiones breves (hasta 10 cuadros). Posteriormente, un Filtro de Kalman 2D de velocidad constante con ruido adaptativo suaviza el temblor entre cuadros.
     \item \textbf{Clasificación de eventos:} Se extraen descriptores geométricos invariantes a escala (distancia pulgar-índice, apertura media, curvatura y área convexa) y velocidad de la palma, alimentando un evaluador difuso con máquina de estados e histéresis temporal para emitir \texttt{agarrar} y \texttt{soltar}.
 \end{enumerate}
-
+ \FloatBarrier
 \section{Experimentos y Tabla de Ablación}
 Las pruebas se realizaron en Google Colab (CPU) sobre 10 secuencias de \textit{subject-01} de DexYCB~\cite{dexycb,dexycb_toolkit} y tres videos propios grabados con celular a 30~fps pasando 5 objetos entre cajas (buena luz, poca luz y movimiento rápido). Las métricas reportadas son Tasa de Detección (\%), PCK@10~px (\%), Temblor ($\text{px}/\text{cuadro}^2$) y $F_1$ de eventos ($\pm 5$ cuadros).
 
 \begin{table}[htbp]
 \caption{Tabla de ablación sobre DexYCB (subject-01)}
 \centering
+\setlength{\tabcolsep}{1pt}
 \begin{tabular}{lcccc}
 \toprule
 \textbf{Configuración} & \textbf{Det. (\%)} & \textbf{PCK@10 (\%)} & \textbf{Temblor} & \textbf{F1 (\%)} \\
@@ -61,6 +76,7 @@ MediaPipe puro & 70.43 & 47.27 & 5.098 & 6.67 \\
 \begin{table}[htbp]
 \caption{Resultados en videos propios (MediaPipe puro vs. Sistema completo)}
 \centering
+\setlength{\tabcolsep}{1pt}
 \begin{tabular}{lcccc}
 \toprule
 \textbf{Condición} & \textbf{Det. MP (\%)} & \textbf{Det. Sis. (\%)} & \textbf{Temblor MP} & \textbf{Temblor Sis.} \\
@@ -73,30 +89,101 @@ Movimiento rápido & 75.19 & \textbf{76.88} & 11.159 & \textbf{7.846} \\
 \label{tab:propios}
 \end{table}
 
-% Descomenta este bloque en Overleaf tras subir grafica_ablacion.png:
-% \begin{figure}[htbp]
-% \centering
-% \includegraphics[width=\columnwidth]{grafica_ablacion.png}
-% \caption{Comparación de métricas por etapa de ablación en DexYCB.}
-% \label{fig:grafica_ablacion}
-% \end{figure}
 
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{grafica_ablacion.png}
+\caption{Comparación de métricas por etapa de ablación en DexYCB.}
+\label{fig:grafica_ablacion}
+\end{figure}
+Por otro lado, la Tabla~\ref{tab:propios} resume el desempeño en escenarios reales no controlados, donde el sistema propuesto supera consistentemente a MediaPipe puro tanto en continuidad de detección como en estabilidad espacial. Para complementar estos valores, se presenta un análisis cualitativo comparando ambas aproximaciones en tres condiciones críticas de captura.
+Los resultados cuantitativos del estudio de ablación se detallan en la Tabla~\ref{tab:ablacion} y se ilustran visualmente en la Figura~\ref{fig:grafica_ablacion}. Como se observa en dicha gráfica, la incorporación progresiva de cada módulo aporta mejoras sustanciales: el preprocesamiento y la segmentación por región de interés (ROI) elevan la tasa de detección inicial del 70.43\% al 76.34\%, aunque introducen un ligero incremento en el temblor ($6.037~\text{px}/\text{cuadro}^2$) debido a los ajustes dinámicos del recorte. Sin embargo, al integrar el filtro de Kalman y el flujo óptico en la etapa final, el sistema alcanza un 90.54\% de detección, reduce el temblor a un mínimo de $4.091~\text{px}/\text{cuadro}^2$ y más que duplica el puntaje $F_1$ de detección de eventos (pasando de 6.67\% a 16.67\%), demostrando la importancia del seguimiento temporal para estabilizar las predicciones.
+
+
+En condiciones de iluminación favorable, las Figuras~\ref{fig:buena_agarrar} y~\ref{fig:buena_soltar} muestran las fases de agarre y liberación de objetos, respectivamente. Mientras que MediaPipe puro presenta desajustes en los puntos clave de los dedos debido a las oclusiones parciales generadas por el propio objeto manipulado, el sistema mejorado conserva la coherencia anatómica del esqueleto de la mano y delimita con mayor exactitud el instante en que se cierra o abre.
+  
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{buenaagarrar.png}
+ \caption{Ejemplo cualitativo: Mano agarrando con buena luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:buena_agarrar}
+ \end{figure}
+ 
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{buenasoltar.png}
+ \caption{Ejemplo cualitativo: Mano soltando con buena luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:buena_soltar}
+ \end{figure}
+ 
+Bajo condiciones de baja iluminación, ejemplificadas en las Figuras~\ref{fig:mala_agarrar} y~\ref{fig:mala_soltar}, el ruido del sensor y la pérdida de contraste provocan que el modelo base pierda el rastro de las articulaciones o genere estimaciones erráticas durante la manipulación. Gracias a la etapa de preprocesamiento y al filtrado temporal, nuestra propuesta logra sostener una detección estable del 90.98\% y reduce el temblor en casi un 40\% (de 10.901 a $6.604~\text{px}/\text{cuadro}^2$), permitiendo identificar correctamente tanto el agarre como la liberación en entornos oscuros.
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{malaluzagarrar.png}
+ \caption{Ejemplo cualitativo: Mano agarrando con mala luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:mala_agarrar}
+ \end{figure}
+ 
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{malaluzsoltar.png}
+ \caption{Ejemplo cualitativo: Mano soltando con mala luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:mala_soltar}
+ \end{figure}
+
+Finalmente, las Figuras~\ref{fig:rap_agarrar} y~\ref{fig:rap_soltar} ilustran el comportamiento frente a desplazamientos rápidos entre cajas, escenario en el cual el desenfoque de movimiento (\textit{motion blur}) suele interrumpir el seguimiento cuadro a cuadro. En estas secuencias, el flujo óptico y la predicción de Kalman permiten interpolar y recuperar la trayectoria de la mano durante los picos de velocidad, evitando caídas abruptas en la detección y manteniendo los marcadores alineados con la extremidad al momento de sujetar y depositar los objetos.
+
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{Agarrarrap.png}
+ \caption{Ejemplo cualitativo: recuperación de mano en movimiento en buena luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:rap_agarrar}
+ \end{figure}
+
+ \begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{soltarap.png}
+ \caption{Ejemplo cualitativo: recuperación de mano en movimiento en buena luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:rap_soltar}
+ \end{figure}
+ 
+ \FloatBarrier
 \subsection{Discusión de Ablación y Qué No Funcionó}
 En la Tabla~\ref{tab:ablacion} se observa que el preprocesamiento adaptativo mejora la detección (+1.11\%) y reduce el temblor ($5.098 \rightarrow 4.747$). Al incorporar la etapa de Segmentación/ROI, la tasa de detección sube de 71.54\% a 76.34\% (y en poca luz de 86.02\% a 89.26\%), pero \textbf{incrementa temporalmente el temblor} ($4.747 \rightarrow 6.037$) debido a los pequeños saltos de coordenadas al alternar entre cuadro completo y recorte ROI ampliado. Asimismo, aplicar CLAHE de forma incondicional sobre escenas ya bien iluminadas degradaba levemente la precisión 2D inicial, por lo que se restringió a cuadros con baja luminancia o bajo contraste. La etapa final de Kalman + Flujo Óptico resuelve el ruido introducido por la ROI, alcanzando 90.54\% de detección y reduciendo el temblor a $4.091\text{ px/cuadro}^2$.
 
 \section{Análisis de Fallas}
 Las principales fallas observadas ocurren cuando: (1) la mano sale completamente del encuadre durante más de 10 cuadros consecutivos, superando la ventana de extrapolación del Flujo Óptico; (2) objetos grandes o de color similar a la piel generan falsos positivos en la máscara YCrCb/HSV antes de la validación con MediaPipe; y (3) en agarres de objetos anchos, la distancia pulgar-índice permanece alta, reduciendo el puntaje difuso de cierre.
 
-% Descomenta este bloque en Overleaf tras subir tus capturas de comparativa_*.mp4:
-% \begin{figure}[htbp]
-% \centering
-% \includegraphics[width=\columnwidth]{falla_comparativa.png}
-% \caption{Ejemplo cualitativo: recuperación de mano en poca luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
-% \label{fig:fallas}
-% \end{figure}
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{falla_comparativa.png}
+ \caption{Ejemplo cualitativo: recuperación de mano en poca luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:fallas}
+ \end{figure}
+ 
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{mip.png}
+ \caption{Ejemplo cualitativo: recuperación de mano en movimiento, falso positivo(izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:fallas}
+ \end{figure}
+
+  
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=\columnwidth]{difuso.png}
+ \caption{Ejemplo cualitativo: recuperación de mano en movimiento con buena luz (izquierda: MediaPipe puro; derecha: sistema mejorado).}
+ \label{fig:fallas}
+ \end{figure}
 
 \section{Conclusiones}
-La combinación de preprocesamiento adaptativo, ampliación de ROI, Flujo Óptico Lucas-Kanade y Filtro de Kalman 2D mejora sustancialmente la continuidad, precisión y estabilidad del seguimiento de mano en CPU sin reentrenar redes neuronales, habilitando la detección automática de eventos \texttt{agarrar} y \texttt{soltar} en videos grabados con celular.
+
+
+La combinación de preprocesamiento adaptativo, ampliación de ROI, Flujo Óptico Lucas-Kanade y Filtro de Kalman 2D mejora sustancialmente la continuidad, precisión y estabilidad del seguimiento de mano en CPU sin necesidad de reentrenar redes neuronales. Experimentalmente, el sistema propuesto superó a MediaPipe Hands base al incrementar la tasa de detección en $+20.11$ puntos porcentuales sobre \textit{DexYCB} ($90.54\%$ vs. $70.43\%$), duplicar el puntaje $F_1$ en la detección de eventos ($16.67\%$ vs. $6.67\%$) y reducir el temblor espacial en casi un $40\%$ bajo condiciones de baja iluminación. 
+
+Los resultados demuestran que la integración de técnicas clásicas de visión artificial alrededor de detectores ligeros permite extraer trayectorias robóticas y eventos de manipulación (\texttt{agarrar} y \texttt{soltar}) de forma confiable a partir de videos cotidianos grabados con celular, eliminando la dependencia de hardware especializado como cámaras RGB-D o GPUs. 
 
 \begin{thebibliography}{5}
 \bibitem{dexycb} Y.-W. Chao et al., ``DexYCB: A Benchmark for Capturing Hand Grasping of Objects,'' \textit{CVPR}, 2021.
@@ -104,6 +191,8 @@ La combinación de preprocesamiento adaptativo, ampliación de ROI, Flujo Óptic
 \bibitem{mediapipe} Google AI Edge, ``MediaPipe Hand Landmarker Python Guide,'' 2024.
 \bibitem{arxiv2603} ``Vision-Based Hand Shadowing for Robotic Manipulation via Inverse Kinematics,'' arXiv:2603.11383, 2026.
 \bibitem{arxiv2303} ``Robustness Evaluation in Hand Pose Estimation Models using Metamorphic Testing,'' arXiv:2303.04566, 2023.
-\end{thebibliography}
+\bibitem{kalal2010} Z. Kalal, K. Mikolajczyk, and J. Matas, ``Forward-Backward Error: Automatic Detection of Tracking Failures,'' \textit{ICPR}, 2010.
+\bibitem{kalman1960} R. E. Kalman, ``A New Approach to Linear Filtering and Prediction Problems,'' \textit{Trans. ASME--J. Basic Eng.}, 1960.
 
+\end{thebibliography}
 \end{document}
